@@ -1,0 +1,310 @@
+﻿@page
+@model IndexModel
+@{
+    Layout = null; 
+    
+    var historyList = string.IsNullOrEmpty(Model.GuessHistoryJson)
+        ? new List<IndexModel.GuessRecord>()
+        : System.Text.Json.JsonSerializer.Deserialize<List<IndexModel.GuessRecord>>(Model.GuessHistoryJson) ?? new List<IndexModel.GuessRecord>();
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Number Guessing Game</title>
+    <style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #09090f; }
+        .game-container {
+            background: #09090f;
+            background-image: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(245,158,11,0.07) 0%, transparent 60%);
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            padding: 24px; font-family: 'DM Sans', system-ui, sans-serif; color: #dde4f0; box-sizing: border-box;
+        }
+        .wrap { width: 100%; max-width: 420px; }
+        .card { background: #0e1019; border: 1px solid #1d2136; border-radius: 20px; padding: 36px 32px; box-sizing: border-box; }
+        .tag { font-size: 11px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: #f59e0b; margin-bottom: 10px; }
+        .h1 { font-size: 30px; font-weight: 700; line-height: 1.15; color: #eef1fb; margin-bottom: 10px; }
+        .muted { font-size: 14px; color: #4a526b; line-height: 1.65; }
+
+        input[type="text"], input[type="number"] {
+            background: #13161f; border: 1px solid #1d2136; border-radius: 12px;
+            padding: 13px 16px; color: #dde4f0; font-family: 'DM Sans', system-ui, sans-serif;
+            font-size: 15px; width: 100%; outline: none; transition: border-color 0.18s; box-sizing: border-box;
+        }
+        input::placeholder { color: #ffffff; }
+        input:focus { border-color: rgba(245,158,11,0.5); }
+
+        .btn {
+            width: 100%; padding: 14px; border-radius: 12px; border: none;
+            font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; font-weight: 700;
+            letter-spacing: 0.06em; cursor: pointer; transition: opacity 0.15s, transform 0.12s; box-sizing: border-box;
+        }
+        .btn:hover { opacity: 0.88; transform: translateY(-1px); }
+        .btn-primary { background: #f59e0b; color: #080a10; }
+        .btn-ghost { background: transparent; border: 1px solid #1d2136; color: #ffffff; margin-top: 10px; font-weight: 500; }
+        .btn-ghost:hover { color: #6b7a99; border-color: #2d3352; }
+
+        .hr { border: none; border-top: 1px solid #1d2136; margin: 24px 0; }
+        .game-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+        .player-tag { font-size: 13px; color: #ffffff; }
+        .player-tag strong { color: #8b96b3; font-weight: 500; }
+        .attempt-tag { font-family: 'DM Mono', monospace; font-size: 12px; color: #ffffff; }
+
+        .bar-row { display: flex; gap: 5px; margin-bottom: 28px; }
+        .bar-seg { flex: 1; height: 6px; border-radius: 3px; background: #1a1e2e; transition: background 0.3s ease; }
+        .bar-seg.high { background: #fb923c; }
+        .bar-seg.low { background: #60a5fa; }
+        .bar-seg.correct { background: #34d399; }
+
+        .hint-area { text-align: center; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 24px; }
+        .hint-main { font-family: 'DM Mono', monospace; font-size: 26px; font-weight: 500; letter-spacing: 0.04em; }
+        .hint-main.high { color: #fb923c; }
+        .hint-main.low { color: #60a5fa; }
+        .hint-main.correct { color: #34d399; }
+        .hint-main.idle { color: #ffffff; font-size: 18px; }
+        .hint-range { font-size: 12px; color: #ffffff; margin-top: 5px; font-family: 'DM Mono', monospace; }
+        .hint-msg { font-size: 11px; color: #8b96b3; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.1em;}
+
+        .guess-row { display: flex; gap: 10px; margin-bottom: 16px; }
+        .guess-row input { flex: 1; font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; text-align: center; padding: 13px 12px; }
+        .guess-row .btn { width: auto; padding: 13px 22px; flex-shrink: 0; font-size: 13px; }
+
+        .history { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; }
+        .chip { font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 7px; display: flex; align-items: center; gap: 4px; animation: popIn 0.2s ease; }
+        .chip.high { background: rgba(251,146,60,0.1); color: #fb923c; border: 1px solid rgba(251,146,60,0.2); }
+        .chip.low { background: rgba(96,165,250,0.1); color: #60a5fa; border: 1px solid rgba(96,165,250,0.2); }
+        .chip.correct { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.25);}
+
+        .result-banner { text-align: center; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; margin-bottom: 20px; }
+        .result-banner.won { background: rgba(52,211,153,0.1); color: #34d399; border: 1px solid rgba(52,211,153,0.2); }
+        .result-banner.lost { background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
+        .secret-label { text-align: center; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: #ffffff; }
+        .secret-num { font-family: 'DM Mono', monospace; font-size: 68px; font-weight: 500; text-align: center; margin: 8px 0 4px; }
+        .secret-num.won { color: #34d399; }
+        .secret-num.lost { color: #f87171; }
+        
+        .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; background: #13161f; border-radius: 10px; margin-bottom: 8px; }
+        .stat-label { font-size: 13px; color: #ffffff; }
+        .stat-val { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; color: #8b96b3; }
+        .stat-val.accent { color: #f59e0b; }
+
+        .session-stat { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1a1e2e; font-size: 14px; }
+        .session-key { color: #ffffff; }
+        .session-val { font-family: 'DM Mono', monospace; font-weight: 500; color: #8b96b3; }
+        .win-track { background: #13161f; border-radius: 4px; height: 7px; overflow: hidden; margin-top: 8px; }
+        .win-fill { height: 100%; background: #f59e0b; border-radius: 4px; }
+
+        /* Leaderboard Styles */
+        .lb-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        .lb-table th { text-align: left; font-size: 11px; color: #4a526b; text-transform: uppercase; padding-bottom: 12px; border-bottom: 1px solid #1d2136; }
+        .lb-table td { padding: 12px 0; border-bottom: 1px solid #13161f; font-size: 13px; }
+        .lb-rank { font-family: 'DM Mono', monospace; color: #f59e0b; font-weight: bold; }
+        .lb-score { font-family: 'DM Mono', monospace; color: #8b96b3; text-align: right; }
+
+        @@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @@keyframes popIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+        .fade-up { animation: fadeUp 0.3s ease both; }
+        .rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 20px 0 24px; }
+        .rule-card { background: #13161f; border: 1px solid #1a1e2e; border-radius: 12px; padding: 14px; box-sizing: border-box; }
+        .rule-num { font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500; color: #f59e0b; line-height: 1; margin-bottom: 4px; }
+        .rule-desc { font-size: 12px; color: #ffffff; line-height: 1.5; }
+        .mt8 { margin-top: 8px; }
+        .mt16 { margin-top: 16px; }
+        .mt20 { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="wrap">
+            <div class="card fade-up">
+                <form method="post" autocomplete="off">
+                    <input type="hidden" name="Phase" value="@Model.Phase" />
+                    
+                    @if (Model.Phase != "welcome")
+                    {
+                        <input type="hidden" name="PlayerName" value="@Model.PlayerName" />
+                    }
+                    
+                    <input type="hidden" name="SecretNumber" value="@Model.SecretNumber" />
+                    <input type="hidden" name="AttemptsUsed" value="@Model.AttemptsUsed" />
+                    <input type="hidden" name="LowerBound" value="@Model.LowerBound" />
+                    <input type="hidden" name="UpperBound" value="@Model.UpperBound" />
+                    <input type="hidden" name="IsWon" value="@Model.IsWon.ToString()" />
+                    <input type="hidden" name="FinalScore" value="@Model.FinalScore" />
+                    <input type="hidden" name="FinalGrade" value="@Model.FinalGrade" />
+                    <input type="hidden" name="TotalRounds" value="@Model.TotalRounds" />
+                    <input type="hidden" name="TotalWins" value="@Model.TotalWins" />
+                    <input type="hidden" name="GuessHistoryJson" value="@Model.GuessHistoryJson" />
+
+                    @if (Model.Phase == "welcome")
+                    {
+                        <div class="tag">Number Guessing Game</div>
+                        <div class="h1">Can you crack<br />the number?</div>
+                        <div class="rule-grid">
+                            <div class="rule-card"><div class="rule-num">1-100</div><div class="rule-desc">Secret number range</div></div>
+                            <div class="rule-card"><div class="rule-num">10</div><div class="rule-desc">Attempts to find it</div></div>
+                            <div class="rule-card"><div class="rule-num">↑↓</div><div class="rule-desc">Hot &amp; cold hints</div></div>
+                            <div class="rule-card"><div class="rule-num">100</div><div class="rule-desc">Max score for 1st-try</div></div>
+                        </div>
+                        <input type="text" name="PlayerName" value="@Model.PlayerName" placeholder="Your name..." maxlength="20" />
+                        <div class="mt8">
+                            <button type="submit" name="Action" value="start" class="btn btn-primary">Start Game</button>
+                            <button type="submit" name="Action" value="viewLeaderboard" class="btn btn-ghost" formnovalidate>View Leaderboard</button>
+                        </div>
+                    }
+
+                    @if (Model.Phase == "playing")
+                    {
+                        <div class="game-head">
+                            <div class="player-tag">Playing as <strong>@Model.PlayerName</strong></div>
+                            <div class="attempt-tag">@Model.AttemptsUsed / @IndexModel.MaxAttempts</div>
+                        </div>
+
+                        <div class="bar-row">
+                            @for (int i = 0; i < IndexModel.MaxAttempts; i++)
+                            {
+                                var segmentClass = "bar-seg";
+                                if (i < historyList.Count) segmentClass += " " + historyList[i].Result;
+                                <div class="@segmentClass"></div>
+                            }
+                        </div>
+
+                        <div class="hint-area">
+                            @if (historyList.Count > 0)
+                            {
+                                var lastResult = historyList.Last().Result;
+                                var hintText = lastResult == "high" ? "↑ Too High" : lastResult == "low" ? "↓ Too Low" : "✓ Correct!";
+                                <div class="hint-main @lastResult">@hintText</div>
+                                @if (lastResult != "correct")
+                                {
+                                    <div class="hint-range">between @Model.LowerBound and @Model.UpperBound</div>
+                                    <div class="hint-msg">@Model.EncouragementMessage</div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="hint-main idle">Make your first guess</div>
+                                <div class="hint-msg">@Model.EncouragementMessage</div>
+                            }
+                        </div>
+
+                        <div class="guess-row">
+                            <input type="number" name="CurrentGuessInput" min="@IndexModel.RangeMin" max="@IndexModel.RangeMax" placeholder="@Model.LowerBound - @Model.UpperBound" autofocus />
+                            <button type="submit" name="Action" value="guess" class="btn btn-primary">Guess</button>
+                        </div>
+
+                        <div class="history">
+                            @foreach (var entry in historyList)
+                            {
+                                <div class="chip @entry.Result">
+                                    @(entry.Result == "high" ? "↑" : entry.Result == "low" ? "↓" : "✓") &nbsp;@entry.Guess
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (Model.Phase == "roundEnd")
+                    {
+                        <div class="result-banner @(Model.IsWon ? "won" : "lost")">
+                            @(Model.IsWon ? "You found it!" : "Out of attempts")
+                        </div>
+                        <div class="secret-label">The number was</div>
+                        <div class="secret-num @(Model.IsWon ? "won" : "lost")">@Model.SecretNumber</div>
+                        
+                        <div class="hr"></div>
+                        
+                        <div class="stat-row">
+                            <span class="stat-label">Score</span>
+                            <span class="stat-val accent">@Model.FinalScore.ToString("F1") / 100</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Grade</span>
+                            <span class="stat-val">@Model.FinalGrade</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Attempts used</span>
+                            <span class="stat-val">@Model.AttemptsUsed of @IndexModel.MaxAttempts</span>
+                        </div>
+                        
+                        <div class="hr"></div>
+                        
+                        <button type="submit" name="Action" value="playAgain" class="btn btn-primary">Play Again</button>
+                        <button type="submit" name="Action" value="viewLeaderboard" class="btn btn-ghost">View Leaderboard</button>
+                        <button type="submit" name="Action" value="endSession" class="btn btn-ghost">End Session</button>
+                    }
+
+                    @if (Model.Phase == "leaderboard")
+                    {
+                        <div class="tag">Top Players</div>
+                        <div class="h1">Hall of Fame</div>
+                        
+                        <table class="lb-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Player</th>
+                                    <th class="lb-score">Score</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if(Model.TopScores.Count == 0)
+                                {
+                                    <tr><td colspan="3" style="text-align:center; color:#4a526b;">No records yet.</td></tr>
+                                }
+                                @foreach(var record in Model.TopScores)
+                                {
+                                    <tr>
+                                        <td class="lb-rank">#@record.Rank</td>
+                                        <td>@record.PlayerName</td>
+                                        <td class="lb-score">@record.Score.ToString("F1")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+
+                        <div class="mt20">
+                            <button type="submit" name="Action" value="backToWelcome" class="btn btn-primary">Back</button>
+                        </div>
+                    }
+
+                    @if (Model.Phase == "sessionEnd")
+                    {
+                        double winRate = Model.TotalRounds > 0 ? ((double)Model.TotalWins / Model.TotalRounds) * 100.0 : 0;
+                        
+                        <div class="tag">Session Complete</div>
+                        <div class="h1">@Model.PlayerName</div>
+                        
+                        <div class="hr"></div>
+                        
+                        <div class="session-stat">
+                            <span class="session-key">Rounds played</span>
+                            <span class="session-val">@Model.TotalRounds</span>
+                        </div>
+                        <div class="session-stat">
+                            <span class="session-key">Rounds won</span>
+                            <span class="session-val">@Model.TotalWins</span>
+                        </div>
+                        <div class="session-stat">
+                            <span class="session-key">Win rate</span>
+                            <span class="session-val">@winRate.ToString("F1")%</span>
+                        </div>
+
+                        <div class="mt16">
+                            <div class="muted" style="margin-bottom: 6px;">Win rate</div>
+                            <div class="win-track">
+                                <div class="win-fill" style="width: @winRate%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt20">
+                            <button type="submit" name="Action" value="newSession" class="btn btn-primary">Play Again</button>
+                        </div>
+                    }
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
